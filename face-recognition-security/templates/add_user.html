@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add User - Face Recognition Security</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <h1> Face Recognition Security</h1>
+      <ul>
+        <li><a href="/">Dashboard</a></li>
+        <li><a href="/users">Users</a></li>
+        <li><a href="/live_feed">Live Feed</a></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="container main-content">
+    <div class="card" style="max-width: 600px; margin: 0 auto;">
+      <div class="card-header">
+        <h2>Add New User</h2>
+      </div>
+      <div class="card-body">
+        <div id="message"></div>
+        <div class="form-group">
+          <label for="userName">User Name:</label>
+          <input type="text" id="userName" class="form-control" placeholder="Enter user name" required>
+        </div>
+        <div class="instructions">
+          <h3>Instructions:</h3>
+          <ol>
+            <li>Enter the user's name above</li>
+            <li>Click "Create User"</li>
+            <li>On your Raspberry Pi, run:<br>
+              <code>python scripts/capture_images.py [username]</code>
+            </li>
+            <li>Capture 30 images of the user's face</li>
+            <li>Run: <code>python scripts/train_model.py</code></li>
+            <li>Restart the application</li>
+          </ol>
+        </div>
+        <div class="button-group">
+          <button onclick="addUser()" class="btn btn-primary">Create User</button>
+          <a href="/users" class="btn btn-secondary">Cancel</a>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    function addUser() {
+      const userName = document.getElementById('userName').value.trim();
+      const messageDiv = document.getElementById('message');
+      if (!userName) {
+        messageDiv.innerHTML = '<div class="alert alert-error">Please enter a name.</div>';
+        return;
+      }
+      fetch('/add_user', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+        body: `name=${encodeURIComponent(userName)}`
+      })
+      .then(response => response.json())
+      .then(data => {
+        if (data.error) {
+          messageDiv.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+        } else {
+          messageDiv.innerHTML = `<div class="alert alert-success">User created! Now run: <code>python scripts/capture_images.py ${userName}</code></div>`;
+          document.getElementById('userName').value = '';
+        }
+      })
+      .catch(error => {
+        messageDiv.innerHTML = '<div class="alert alert-error">Error creating user.</div>';
+      });
+    }
+  </script>
+</body>
+</html>

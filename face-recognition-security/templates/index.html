@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Face Recognition Security System - Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <h1> Face Recognition Security</h1>
+      <ul>
+        <li><a href="/" class="active">Dashboard</a></li>
+        <li><a href="/users">Users</a></li>
+        <li><a href="/live_feed">Live Feed</a></li>
+      </ul>
+    </div>
+  </nav>
+  <div class="container main-content">
+    <div class="card-grid">
+      <div class="card">
+        <div class="card-header">
+          <h2>System Status</h2>
+        </div>
+        <div class="card-body">
+          <div class="status-indicator">
+            <span class="status-dot active"></span>
+            <span>System Active</span>
+          </div>
+          <button onclick="toggleRecognition()" class="btn btn-secondary" id="toggleBtn">Disable Recognition</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Statistics</h2>
+        </div>
+        <div class="card-body">
+          <div class="stat">
+            <div class="stat-value">{{ total_users }}</div>
+            <div class="stat-label">Authorized Users</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value">{{ recent_logs|length }}</div>
+            <div class="stat-label">Recent Access Attempts</div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-header">
+          <h2>Recent Access Logs</h2>
+        </div>
+        <div class="card-body">
+          <table class="log-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>User</th>
+                <th>Status</th>
+                <th>Confidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for log in recent_logs %}
+              <tr>
+                <td>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
+                <td>{{ log.user_name or 'Unknown' }}</td>
+                <td><span class="badge badge-{{ log.status }}">{{ log.status.upper() }}</span></td>
+                <td>{{ '%.2f%%' % (log.confidence * 100) if log.confidence else 'N/A' }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
