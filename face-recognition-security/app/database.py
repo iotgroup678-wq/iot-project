@@ -28,12 +28,17 @@ class AccessLog(db.Model):
     def __repr__(self):
         return f'<AccessLog {self.user_name} - {self.status}>'
     def to_dict(self):
+        user_status = 'Unknown'
+        if self.user_name and self.user_name != 'Unknown':
+            user_status = 'Known'
         return {
             'id': self.id,
             'timestamp': self.timestamp.strftime('%Y-%m-%d %H:%M:%S'),
             'user_name': self.user_name or 'Unknown',
+            'user_status': user_status,
             'status': self.status,
-            'confidence': f'{self.confidence:.2%}' if self.confidence else 'N/A'
+            'confidence': f'{self.confidence:.2%}' if self.confidence else 'N/A',
+            'confidence_value': self.confidence if self.confidence else 0.0
         }
 def init_db(app):
     db.init_app(app)

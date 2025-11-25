@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Capture Face Images - Face Recognition Security</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    .capture-container {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin: 20px 0;
+    }
+    @media (max-width: 768px) {
+      .capture-container {
+        grid-template-columns: 1fr;
+      }
+    }
+    .camera-feed {
+      background: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      position: relative;
+      aspect-ratio: 4/3;
+    }
+    #video {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #canvas {
+      display: none;
+    }
+    .controls-panel {
+      background: #f5f5f5;
+      border-radius: 8px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+    .user-selector {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .user-selector label {
+      font-weight: bold;
+      color: #333;
+    }
+    .user-selector select {
+      padding: 10px;
+      border: 2px solid #ddd;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .capture-button {
+      padding: 12px;
+      background: #2196F3;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .capture-button:hover {
+      background: #1976D2;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+    }
+    .capture-button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+    .train-button {
+      padding: 12px;
+      background: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.3s;
+    }
+    .train-button:hover {
+      background: #45a049;
+    }
+    .train-button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+    }
+    .stats-box {
+      background: white;
+      border: 2px solid #ddd;
+      border-radius: 4px;
+      padding: 15px;
+      text-align: center;
+    }
+    .stats-number {
+      font-size: 32px;
+      font-weight: bold;
+      color: #2196F3;
+    }
+    .stats-label {
+      font-size: 14px;
+      color: #666;
+      margin-top: 5px;
+    }
+    .capture-list {
+      max-height: 300px;
+      overflow-y: auto;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      padding: 10px;
+      background: white;
+    }
+    .capture-item {
+      padding: 8px;
+      background: #f9f9f9;
+      border-radius: 4px;
+      margin-bottom: 8px;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .capture-item.success {
+      background: #e8f5e9;
+      color: #2e7d32;
+    }
+    .capture-item.error {
+      background: #ffebee;
+      color: #c62828;
+    }
+    .message-box {
+      padding: 12px;
+      border-radius: 4px;
+      margin-bottom: 10px;
+    }
+    .message-box.success {
+      background: #d4edda;
+      color: #155724;
+      border: 1px solid #c3e6cb;
+    }
+    .message-box.error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+    }
+    .message-box.info {
+      background: #d1ecf1;
+      color: #0c5460;
+      border: 1px solid #bee5eb;
+    }
+    .button-group-horizontal {
+      display: flex;
+      gap: 10px;
+    }
+    .button-group-horizontal button {
+      flex: 1;
+    }
+    .indicator {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+    .indicator.recording {
+      background: #f44336;
+      animation: pulse 1s infinite;
+    }
+    .indicator.idle {
+      background: #4CAF50;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container">
+      <h1>🔒 Face Recognition Security</h1>
+      <ul>
+        <li><a href="/">Dashboard</a></li>
+        <li><a href="/users">Users</a></li>
+        <li><a href="/live_feed">Live Feed</a></li>
+        <li><a href="/capture" class="active">📸 Capture</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <div class="container main-content">
+    <div class="card">
+      <div class="card-header">
+        <h2>📸 Capture Face Images from Frontend</h2>
+        <p style="color: #666; margin: 10px 0 0 0;">Take photos directly from your browser - no terminal needed!</p>
+      </div>
+      <div class="card-body">
+        <div id="messageBox"></div>
+
+        <div class="capture-container">
+          <!-- Camera Feed -->
+          <div>
+            <div class="camera-feed">
+              <video id="video" autoplay playsinline></video>
+              <canvas id="canvas"></canvas>
+            </div>
+            <p style="text-align: center; color: #666; margin-top: 10px; font-size: 14px;">
+              📷 Camera Feed
+            </p>
+          </div>
+
+          <!-- Controls -->
+          <div>
+            <div class="controls-panel">
+              <!-- User Selection -->
+              <div class="user-selector">
+                <label for="userSelect">👤 Select User:</label>
+                <select id="userSelect" onchange="onUserChange()">
+                  <option value="">-- Select or Add New --</option>
+                  {% for user in users %}
+                  <option value="{{ user.name }}">{{ user.name }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <!-- Statistics -->
+              <div class="stats-box">
+                <div class="stats-number" id="captureCount">0</div>
+                <div class="stats-label">Images Captured</div>
+              </div>
+
+              <!-- Capture Button -->
+              <button class="capture-button" id="captureBtn" onclick="captureImage()" disabled>
+                📸 Capture Image (SPACE)
+              </button>
+
+              <!-- Train Button -->
+              <button class="train-button" id="trainBtn" onclick="trainModel()" disabled>
+                🧠 Train Model
+              </button>
+
+              <!-- Info Box -->
+              <div style="background: #e3f2fd; border-left: 4px solid #2196F3; padding: 12px; border-radius: 4px; font-size: 13px;">
+                <strong>💡 Tips:</strong>
+                <ul style="margin: 8px 0; padding-left: 20px;">
+                  <li>Capture 30+ images per user</li>
+                  <li>Use different angles and lighting</li>
+                  <li>Include different expressions</li>
+                  <li>Press SPACE key to capture quickly</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Capture History -->
+        <div style="margin-top: 30px;">
+          <h3>📝 Capture History</h3>
+          <div class="capture-list" id="captureList">
+            <p style="color: #999; text-align: center;">No images captured yet</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    const captureBtn = document.getElementById('captureBtn');
+    const trainBtn = document.getElementById('trainBtn');
+    const userSelect = document.getElementById('userSelect');
+    const captureCount = document.getElementById('captureCount');
+    const captureList = document.getElementById('captureList');
+    const messageBox = document.getElementById('messageBox');
+
+    let stream = null;
+    let capturedImages = 0;
+    let currentUser = null;
+
+    // Initialize camera
+    async function initCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { 
+            width: { ideal: 640 },
+            height: { ideal: 480 },
+            facingMode: 'user'
+          }
+        });
+        video.srcObject = stream;
+        showMessage('✅ Camera initialized successfully', 'success');
+      } catch (error) {
+        console.error('Camera error:', error);
+        showMessage('❌ Camera not accessible: ' + error.message, 'error');
+      }
+    }
+
+    // User selection changed
+    function onUserChange() {
+      currentUser = userSelect.value;
+      capturedImages = 0;
+      captureCount.textContent = '0';
+      captureList.innerHTML = '<p style="color: #999; text-align: center;">No images captured yet</p>';
+      
+      if (currentUser) {
+        captureBtn.disabled = false;
+        showMessage(`✅ Ready to capture for user: <strong>${currentUser}</strong>`, 'success');
+      } else {
+        captureBtn.disabled = true;
+        showMessage('⚠️ Please select a user first', 'info');
+      }
+    }
+
+    // Capture image
+    async function captureImage() {
+      if (!currentUser) {
+        showMessage('❌ Please select a user', 'error');
+        return;
+      }
+
+      try {
+        const context = canvas.getContext('2d');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        context.drawImage(video, 0, 0);
+
+        canvas.toBlob(async (blob) => {
+          const formData = new FormData();
+          formData.append('username', currentUser);
+          formData.append('image', blob, 'capture.jpg');
+
+          try {
+            const response = await fetch('/api/capture_image', {
+              method: 'POST',
+              body: formData
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+              capturedImages = data.image_count;
+              captureCount.textContent = capturedImages;
+              
+              // Add to list
+              const item = document.createElement('div');
+              item.className = 'capture-item success';
+              item.innerHTML = `
+                <span>✅ Image ${capturedImages} captured</span>
+                <span>${new Date().toLocaleTimeString()}</span>
+              `;
+              
+              if (captureList.children[0]?.textContent.includes('No images')) {
+                captureList.innerHTML = '';
+              }
+              captureList.insertBefore(item, captureList.firstChild);
+
+              // Enable train button if enough images
+              if (capturedImages >= 10) {
+                trainBtn.disabled = false;
+              }
+
+              showMessage(`📸 Image ${capturedImages} captured for ${currentUser}`, 'success');
+            } else {
+              showMessage('❌ ' + data.error, 'error');
+            }
+          } catch (error) {
+            console.error('Upload error:', error);
+            showMessage('❌ Upload failed: ' + error.message, 'error');
+          }
+        }, 'image/jpeg', 0.8);
+      } catch (error) {
+        console.error('Capture error:', error);
+        showMessage('❌ Capture failed: ' + error.message, 'error');
+      }
+    }
+
+    // Train model
+    async function trainModel() {
+      if (capturedImages < 10) {
+        showMessage('⚠️ Please capture at least 10 images before training', 'error');
+        return;
+      }
+
+      trainBtn.disabled = true;
+      showMessage('⏳ Training model... please wait', 'info');
+
+      try {
+        const response = await fetch('/api/train_model', {
+          method: 'POST'
+        });
+
+        const data = await response.json();
+
+        if (data.success) {
+          showMessage('✅ Model trained successfully! Users are now recognized by the system.', 'success');
+        } else {
+          showMessage('❌ Training failed: ' + data.error, 'error');
+          trainBtn.disabled = false;
+        }
+      } catch (error) {
+        console.error('Training error:', error);
+        showMessage('❌ Training error: ' + error.message, 'error');
+        trainBtn.disabled = false;
+      }
+    }
+
+    // Show message
+    function showMessage(message, type) {
+      messageBox.innerHTML = `<div class="message-box ${type}">${message}</div>`;
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Space' && !captureBtn.disabled) {
+        e.preventDefault();
+        captureImage();
+      }
+    });
+
+    // Initialize on load
+    document.addEventListener('DOMContentLoaded', () => {
+      initCamera();
+    });
+
+    // Cleanup on unload
+    window.addEventListener('beforeunload', () => {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    });
+  </script>
+</body>
+</html>

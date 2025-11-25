@@ -5,24 +5,176 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>User Management - Face Recognition Security</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .user-card {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 20px;
+    }
+    .user-card-item {
+      background: white;
+      border: 1px solid #e0e0e0;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+      transition: all 0.3s ease;
+    }
+    .user-card-item:hover {
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+      transform: translateY(-2px);
+    }
+    .user-name {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 10px;
+      color: #333;
+    }
+    .user-info {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 15px;
+      font-size: 14px;
+    }
+    .user-info-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 0;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .user-info-label {
+      color: #666;
+      font-weight: 500;
+    }
+    .user-info-value {
+      color: #333;
+      font-weight: 600;
+    }
+    .user-actions {
+      display: flex;
+      gap: 10px;
+      margin-top: 15px;
+    }
+    .btn-sm {
+      padding: 6px 12px;
+      font-size: 12px;
+    }
+    .btn-delete {
+      flex: 1;
+    }
+    .empty-state {
+      text-align: center;
+      padding: 60px 20px;
+    }
+    .empty-state-icon {
+      font-size: 48px;
+      margin-bottom: 20px;
+    }
+    .empty-state-text {
+      color: #999;
+      font-size: 16px;
+      margin-bottom: 20px;
+    }
+    .badge-active {
+      display: inline-block;
+      background-color: #4CAF50;
+      color: white;
+      padding: 4px 8px;
+      border-radius: 3px;
+      font-size: 12px;
+      font-weight: bold;
+    }
+    .table-view-toggle {
+      display: flex;
+      gap: 10px;
+      margin-left: auto;
+    }
+    .view-toggle-btn {
+      padding: 8px 12px;
+      border: 1px solid #ddd;
+      background: white;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    .view-toggle-btn.active {
+      background: #2196F3;
+      color: white;
+      border-color: #2196F3;
+    }
+  </style>
 </head>
 <body>
   <nav class="navbar">
     <div class="container">
-      <h1> Face Recognition Security</h1>
+      <h1>🔒 Face Recognition Security</h1>
       <ul>
         <li><a href="/">Dashboard</a></li>
         <li><a href="/users" class="active">Users</a></li>
+        <li><a href="/capture">📸 Capture</a></li>
         <li><a href="/live_feed">Live Feed</a></li>
       </ul>
     </div>
   </nav>
   <div class="container main-content">
     <div class="page-header">
-      <h2>Authorized Users</h2>
-      <a href="/add_user" class="btn btn-primary">+ Add New User</a>
+      <div>
+        <h2>👥 Authorized Users</h2>
+        <p style="color: #999; margin-top: 5px;">Total: {{ users|length }} user(s)</p>
+      </div>
+      <div style="display: flex; gap: 10px; align-items: center;">
+        <div class="table-view-toggle">
+          <button class="view-toggle-btn active" id="cardViewBtn" onclick="switchView('card')">🎯 Card View</button>
+          <button class="view-toggle-btn" id="tableViewBtn" onclick="switchView('table')">📋 Table View</button>
+        </div>
+        <a href="/add_user" class="btn btn-primary">➕ Add User</a>
+      </div>
     </div>
-    <div class="card">
+
+    {% if users %}
+    <!-- Card View -->
+    <div id="cardView" class="user-card">
+      {% for user in users %}
+      <div class="user-card-item">
+        <div class="user-name">{{ user.name }}</div>
+        <div class="user-info">
+          <div class="user-info-item">
+            <span class="user-info-label">Registered:</span>
+            <span class="user-info-value">{{ user.created_at.strftime('%b %d, %Y') }}</span>
+          </div>
+          <div class="user-info-item">
+            <span class="user-info-label">Last Access:</span>
+            <span class="user-info-value">
+              {% if user.last_access %}
+                {{ user.last_access.strftime('%H:%M on %b %d') }}
+              {% else %}
+                <em style="color: #999;">Never</em>
+              {% endif %}
+            </span>
+          </div>
+          <div class="user-info-item">
+            <span class="user-info-label">Accesses:</span>
+            <span class="user-info-value"><span class="badge-active">{{ user.access_count }}</span></span>
+          </div>
+        </div>
+        <div class="user-actions">
+          <button class="btn btn-danger btn-sm btn-delete" onclick="deleteUser({{ user.id }}, '{{ user.name }}')">🗑️ Delete</button>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Table View -->
+    <div id="tableView" class="card" style="display: none;">
       <div class="card-body">
         <table class="user-table">
           <thead>
@@ -39,12 +191,16 @@
             <tr>
               <td><strong>{{ user.name }}</strong></td>
               <td>{{ user.created_at.strftime('%Y-%m-%d') }}</td>
-              <td>{{ user.last_access.strftime('%Y-%m-%d %H:%M') if user.last_access else 'Never' }}</td>
-              <td>{{ user.access_count }}</td>
               <td>
-                <form method="POST" action="/delete_user/{{ user.id }}" style="display:inline;" onsubmit="return confirm('Are you sure you want to delete this user?');">
-                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
-                </form>
+                {% if user.last_access %}
+                  {{ user.last_access.strftime('%Y-%m-%d %H:%M') }}
+                {% else %}
+                  <em style="color: #999;">Never</em>
+                {% endif %}
+              </td>
+              <td><span class="badge-active">{{ user.access_count }}</span></td>
+              <td>
+                <button class="btn btn-danger btn-sm" onclick="deleteUser({{ user.id }}, '{{ user.name }}')">Delete</button>
               </td>
             </tr>
             {% endfor %}
@@ -52,7 +208,58 @@
         </table>
       </div>
     </div>
+
+    {% else %}
+    <div class="card">
+      <div class="card-body">
+        <div class="empty-state">
+          <div class="empty-state-icon">👥</div>
+          <div class="empty-state-text">No users registered yet</div>
+          <a href="/add_user" class="btn btn-primary">Add Your First User</a>
+        </div>
+      </div>
+    </div>
+    {% endif %}
   </div>
+
+  <script>
+    function switchView(view) {
+      const cardView = document.getElementById('cardView');
+      const tableView = document.getElementById('tableView');
+      const cardViewBtn = document.getElementById('cardViewBtn');
+      const tableViewBtn = document.getElementById('tableViewBtn');
+
+      if (view === 'card') {
+        cardView.style.display = 'grid';
+        tableView.style.display = 'none';
+        cardViewBtn.classList.add('active');
+        tableViewBtn.classList.remove('active');
+        localStorage.setItem('userViewMode', 'card');
+      } else {
+        cardView.style.display = 'none';
+        tableView.style.display = 'block';
+        cardViewBtn.classList.remove('active');
+        tableViewBtn.classList.add('active');
+        localStorage.setItem('userViewMode', 'table');
+      }
+    }
+
+    function deleteUser(userId, userName) {
+      if (confirm(`⚠️ Are you sure you want to delete user "${userName}"? This action cannot be undone.`)) {
+        const form = document.createElement('form');
+        form.method = 'POST';
+        form.action = `/delete_user/${userId}`;
+        document.body.appendChild(form);
+        form.submit();
+      }
+    }
+
+    // Restore view preference
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedView = localStorage.getItem('userViewMode') || 'card';
+      switchView(savedView);
+    });
+  </script>
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
 </body>
 </html>

@@ -5,14 +5,61 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Add User - Face Recognition Security</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    .progress-container {
+      display: none;
+      margin: 20px 0;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background-color: #e0e0e0;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background-color: #4CAF50;
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+    .progress-text {
+      font-size: 14px;
+      color: #666;
+      margin-top: 8px;
+    }
+    .capture-instructions {
+      background-color: #e3f2fd;
+      border-left: 4px solid #2196F3;
+      padding: 16px;
+      margin: 20px 0;
+      border-radius: 4px;
+      display: none;
+    }
+    .capture-instructions h4 {
+      margin-top: 0;
+      color: #1976D2;
+    }
+    .capture-instructions ol {
+      margin: 10px 0;
+      padding-left: 20px;
+    }
+    .capture-instructions code {
+      background-color: #f5f5f5;
+      padding: 4px 8px;
+      border-radius: 3px;
+      font-family: 'Courier New', monospace;
+    }
+  </style>
 </head>
 <body>
   <nav class="navbar">
     <div class="container">
-      <h1> Face Recognition Security</h1>
+      <h1>🔒 Face Recognition Security</h1>
       <ul>
         <li><a href="/">Dashboard</a></li>
         <li><a href="/users">Users</a></li>
+        <li><a href="/capture">📸 Capture</a></li>
         <li><a href="/live_feed">Live Feed</a></li>
       </ul>
     </div>
@@ -20,42 +67,90 @@
   <div class="container main-content">
     <div class="card" style="max-width: 600px; margin: 0 auto;">
       <div class="card-header">
-        <h2>Add New User</h2>
+        <h2>✨ Add New User</h2>
       </div>
       <div class="card-body">
         <div id="message"></div>
         <div class="form-group">
-          <label for="userName">User Name:</label>
+          <label for="userName">👤 User Name:</label>
           <input type="text" id="userName" class="form-control" placeholder="Enter user name" required>
         </div>
-        <div class="instructions">
-          <h3>Instructions:</h3>
+        
+        <div class="progress-container" id="progressContainer">
+          <p><strong>Setting up new user...</strong></p>
+          <div class="progress-bar">
+            <div class="progress-fill" id="progressFill"></div>
+          </div>
+          <div class="progress-text" id="progressText">Creating user directory...</div>
+        </div>
+
+        <div class="capture-instructions" id="captureInstructions">
+          <h4>📸 Next Steps - Capture Face Images</h4>
           <ol>
-            <li>Enter the user's name above</li>
-            <li>Click "Create User"</li>
-            <li>On your Raspberry Pi, run:<br>
-              <code>python scripts/capture_images.py [username]</code>
+            <li>On your Raspberry Pi terminal, run:<br>
+              <code>python scripts/capture_images.py <span id="userNameDisplay"></span></code>
             </li>
-            <li>Capture 30 images of the user's face</li>
-            <li>Run: <code>python scripts/train_model.py</code></li>
-            <li>Restart the application</li>
+            <li>Press <strong>SPACE</strong> to capture photos (aim for 30+ images)</li>
+            <li>Press <strong>ESC</strong> when finished</li>
+            <li>The model will auto-train (you'll see a success message)</li>
+            <li>User is ready for face recognition!</li>
           </ol>
         </div>
+
+        <div id="successMessage" style="display: none;">
+          <div class="alert alert-success">
+            <h4>✅ User Created Successfully!</h4>
+            <p><strong>Next:</strong> Capture face images for the user</p>
+            <p style="font-size: 14px; color: #666; margin-top: 10px;">
+              You can now capture images using:
+            </p>
+            <div style="margin: 10px 0;">
+              <strong>Option 1 - Frontend Capture (Recommended):</strong>
+              <br><a href="/capture" class="btn btn-primary" style="display: inline-block; margin: 10px 0;">
+                📸 Go to Capture Page
+              </a>
+            </div>
+            <div style="margin: 10px 0;">
+              <strong>Option 2 - Terminal Capture:</strong>
+              <br><code style="background-color: #f5f5f5; padding: 8px; display: block; margin: 10px 0; border-radius: 4px;">
+                python scripts/capture_images.py <span id="userNameForCommand"></span>
+              </code>
+            </div>
+            <p style="font-size: 13px; color: #666; margin-top: 10px; border-top: 1px solid #ddd; padding-top: 10px;">
+              The model will automatically train once images are captured. Check the dashboard for status.
+            </p>
+          </div>
+        </div>
+
         <div class="button-group">
-          <button onclick="addUser()" class="btn btn-primary">Create User</button>
-          <a href="/users" class="btn btn-secondary">Cancel</a>
+          <button onclick="addUser()" class="btn btn-primary" id="createBtn">➕ Create User</button>
+          <a href="/users" class="btn btn-secondary">↩️ Back</a>
         </div>
       </div>
     </div>
   </div>
+
   <script>
     function addUser() {
       const userName = document.getElementById('userName').value.trim();
       const messageDiv = document.getElementById('message');
+      
       if (!userName) {
-        messageDiv.innerHTML = '<div class="alert alert-error">Please enter a name.</div>';
+        messageDiv.innerHTML = '<div class="alert alert-error">⚠️ Please enter a name.</div>';
         return;
       }
+
+      // Show progress
+      document.getElementById('progressContainer').style.display = 'block';
+      document.getElementById('createBtn').disabled = true;
+      
+      // Simulate progress updates
+      let progress = 0;
+      const progressInterval = setInterval(() => {
+        progress = Math.min(progress + Math.random() * 30, 90);
+        updateProgress(progress);
+      }, 300);
+
       fetch('/add_user', {
         method: 'POST',
         headers: {'Content-Type': 'application/x-www-form-urlencoded'},
@@ -63,17 +158,48 @@
       })
       .then(response => response.json())
       .then(data => {
+        clearInterval(progressInterval);
+        
         if (data.error) {
-          messageDiv.innerHTML = `<div class="alert alert-error">${data.error}</div>`;
+          document.getElementById('progressContainer').style.display = 'none';
+          messageDiv.innerHTML = `<div class="alert alert-error">❌ ${data.error}</div>`;
+          document.getElementById('createBtn').disabled = false;
         } else {
-          messageDiv.innerHTML = `<div class="alert alert-success">User created! Now run: <code>python scripts/capture_images.py ${userName}</code></div>`;
-          document.getElementById('userName').value = '';
+          updateProgress(100);
+          setTimeout(() => {
+            document.getElementById('progressContainer').style.display = 'none';
+            document.getElementById('userNameDisplay').textContent = userName;
+            document.getElementById('userNameForCommand').textContent = userName;
+            document.getElementById('successMessage').style.display = 'block';
+            document.getElementById('captureInstructions').style.display = 'block';
+            document.getElementById('createBtn').style.display = 'none';
+          }, 500);
         }
       })
       .catch(error => {
-        messageDiv.innerHTML = '<div class="alert alert-error">Error creating user.</div>';
+        clearInterval(progressInterval);
+        document.getElementById('progressContainer').style.display = 'none';
+        messageDiv.innerHTML = '<div class="alert alert-error">❌ Error creating user.</div>';
+        document.getElementById('createBtn').disabled = false;
+        console.error('Error:', error);
       });
     }
+
+    function updateProgress(percent) {
+      document.getElementById('progressFill').style.width = percent + '%';
+      if (percent < 50) {
+        document.getElementById('progressText').textContent = 'Creating user directory...';
+      } else if (percent < 80) {
+        document.getElementById('progressText').textContent = 'Configuring system...';
+      } else {
+        document.getElementById('progressText').textContent = 'Almost done...';
+      }
+    }
+
+    // Allow Enter key to create user
+    document.getElementById('userName').addEventListener('keypress', function(e) {
+      if (e.key === 'Enter') addUser();
+    });
   </script>
 </body>
 </html>

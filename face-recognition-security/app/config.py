@@ -21,4 +21,5 @@ class Config:
     MAX_FAILED_ATTEMPTS = 3
     LOCK_DURATION = 5
     BUZZER_DURATION = 2
+    BUZZER_UNKNOWN_DURATION = 10  # Continuous buzzer for unknown users
     IMAGES_PER_USER = 30

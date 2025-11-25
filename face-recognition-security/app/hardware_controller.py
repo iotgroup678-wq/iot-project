@@ -32,6 +32,18 @@ class HardwareController:
         GPIO.output(self.buzzer_pin, GPIO.HIGH)
         time.sleep(duration)
         GPIO.output(self.buzzer_pin, GPIO.LOW)
+    
+    def sound_buzzer_known(self):
+        """Single beep for known user"""
+        print("[HARDWARE] Beep for known user")
+        GPIO.output(self.buzzer_pin, GPIO.HIGH)
+        time.sleep(0.5)
+        GPIO.output(self.buzzer_pin, GPIO.LOW)
+    
+    def sound_buzzer_unknown(self):
+        """Continuous buzzer for unknown user (10 seconds)"""
+        print("[HARDWARE] Continuous buzzer for unknown user (10s)")
+        Thread(target=self.sound_buzzer, args=(Config.BUZZER_UNKNOWN_DURATION,)).start()
     def handle_failed_attempt(self):
         self.failed_attempts += 1
         print(f"[SECURITY] Failed attempt {self.failed_attempts}/{Config.MAX_FAILED_ATTEMPTS}")

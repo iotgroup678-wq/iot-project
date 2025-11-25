@@ -5,14 +5,108 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Face Recognition Security System - Dashboard</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <style>
+    .alert-notification {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      padding: 15px 20px;
+      border-radius: 4px;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+      z-index: 1000;
+      animation: slideIn 0.3s ease-out;
+      max-width: 300px;
+    }
+    @keyframes slideIn {
+      from {
+        transform: translateX(400px);
+        opacity: 0;
+      }
+      to {
+        transform: translateX(0);
+        opacity: 1;
+      }
+    }
+    .alert-notification.granted {
+      background-color: #4CAF50;
+      color: white;
+    }
+    .alert-notification.denied {
+      background-color: #f44336;
+      color: white;
+    }
+    .alert-notification.unknown {
+      background-color: #FF9800;
+      color: white;
+    }
+    .refresh-indicator {
+      display: inline-block;
+      margin-left: 10px;
+      font-size: 12px;
+      color: #999;
+    }
+    .auto-refresh-toggle {
+      margin: 15px 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .toggle-switch {
+      width: 50px;
+      height: 26px;
+      background-color: #ccc;
+      border-radius: 13px;
+      position: relative;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+    .toggle-switch.active {
+      background-color: #4CAF50;
+    }
+    .toggle-switch::after {
+      content: '';
+      position: absolute;
+      width: 22px;
+      height: 22px;
+      background-color: white;
+      border-radius: 50%;
+      top: 2px;
+      left: 2px;
+      transition: left 0.3s;
+    }
+    .toggle-switch.active::after {
+      left: 26px;
+    }
+    .live-indicator {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      background-color: #4CAF50;
+      border-radius: 50%;
+      animation: pulse 2s infinite;
+      margin-right: 5px;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .log-entry-new {
+      animation: highlightNew 1s ease-out;
+    }
+    @keyframes highlightNew {
+      from { background-color: #ffeb3b; }
+      to { background-color: transparent; }
+    }
+  </style>
 </head>
 <body>
   <nav class="navbar">
     <div class="container">
-      <h1> Face Recognition Security</h1>
+      <h1>🔒 Face Recognition Security System</h1>
       <ul>
         <li><a href="/" class="active">Dashboard</a></li>
         <li><a href="/users">Users</a></li>
+        <li><a href="/capture">📸 Capture</a></li>
         <li><a href="/live_feed">Live Feed</a></li>
       </ul>
     </div>
@@ -21,60 +115,215 @@
     <div class="card-grid">
       <div class="card">
         <div class="card-header">
-          <h2>System Status</h2>
+          <h2><span class="live-indicator"></span>System Status</h2>
         </div>
         <div class="card-body">
           <div class="status-indicator">
             <span class="status-dot active"></span>
-            <span>System Active</span>
+            <span id="systemStatus">System Active</span>
           </div>
-          <button onclick="toggleRecognition()" class="btn btn-secondary" id="toggleBtn">Disable Recognition</button>
+          <button onclick="toggleRecognition()" class="btn btn-secondary" id="toggleBtn">🔴 Disable Recognition</button>
+          <div class="auto-refresh-toggle">
+            <label for="autoRefresh">Auto-refresh logs:</label>
+            <div class="toggle-switch active" id="autoRefreshToggle" onclick="toggleAutoRefresh()"></div>
+          </div>
         </div>
       </div>
+
       <div class="card">
         <div class="card-header">
-          <h2>Statistics</h2>
+          <h2>📊 Statistics</h2>
         </div>
         <div class="card-body">
           <div class="stat">
-            <div class="stat-value">{{ total_users }}</div>
+            <div class="stat-value" id="totalUsers">{{ total_users }}</div>
             <div class="stat-label">Authorized Users</div>
           </div>
           <div class="stat">
-            <div class="stat-value">{{ recent_logs|length }}</div>
+            <div class="stat-value" id="recentAttempts">{{ recent_logs|length }}</div>
             <div class="stat-label">Recent Access Attempts</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value" id="grantedCount">0</div>
+            <div class="stat-label">Granted Today</div>
           </div>
         </div>
       </div>
-      <div class="card">
+
+      <div class="card" style="grid-column: 1 / -1;">
         <div class="card-header">
-          <h2>Recent Access Logs</h2>
+          <h2>🔍 Real-Time Access Logs <span class="refresh-indicator" id="lastUpdate"></span></h2>
         </div>
         <div class="card-body">
-          <table class="log-table">
+          <table class="log-table" id="logTable">
             <thead>
               <tr>
                 <th>Timestamp</th>
                 <th>User</th>
                 <th>Status</th>
+                <th>User Type</th>
                 <th>Confidence</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody id="logBody">
               {% for log in recent_logs %}
               <tr>
                 <td>{{ log.timestamp.strftime('%Y-%m-%d %H:%M:%S') }}</td>
                 <td>{{ log.user_name or 'Unknown' }}</td>
                 <td><span class="badge badge-{{ log.status }}">{{ log.status.upper() }}</span></td>
+                <td>
+                  {% if log.user_name and log.user_name != 'Unknown' %}
+                    <span class="badge badge-known">KNOWN</span>
+                  {% else %}
+                    <span class="badge badge-unknown">UNKNOWN</span>
+                  {% endif %}
+                </td>
                 <td>{{ '%.2f%%' % (log.confidence * 100) if log.confidence else 'N/A' }}</td>
               </tr>
               {% endfor %}
             </tbody>
           </table>
+          {% if not recent_logs %}
+          <p style="text-align: center; color: #999; padding: 20px;">No access logs yet</p>
+          {% endif %}
         </div>
       </div>
     </div>
   </div>
+
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script>
+    let autoRefreshEnabled = true;
+    let refreshInterval = null;
+    let recognitionEnabled = true;
+
+    function toggleAutoRefresh() {
+      autoRefreshEnabled = !autoRefreshEnabled;
+      document.getElementById('autoRefreshToggle').classList.toggle('active');
+      if (autoRefreshEnabled) {
+        startAutoRefresh();
+      } else {
+        stopAutoRefresh();
+      }
+    }
+
+    function startAutoRefresh() {
+      refreshLogs();
+      refreshInterval = setInterval(refreshLogs, 3000);
+    }
+
+    function stopAutoRefresh() {
+      if (refreshInterval) {
+        clearInterval(refreshInterval);
+        refreshInterval = null;
+      }
+    }
+
+    async function refreshLogs() {
+      try {
+        const response = await fetch('/api/logs');
+        const logs = await response.json();
+        
+        const logBody = document.getElementById('logBody');
+        const lastUpdate = document.getElementById('lastUpdate');
+        const now = new Date();
+        lastUpdate.textContent = 'Last updated: ' + now.toLocaleTimeString();
+        
+        if (logs.length === 0) {
+          logBody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">No access logs yet</td></tr>';
+          return;
+        }
+
+        let grantedCount = 0;
+        logBody.innerHTML = '';
+        logs.slice(0, 20).forEach(log => {
+          if (log.status === 'granted') grantedCount++;
+          const tr = document.createElement('tr');
+          tr.className = 'log-entry-new';
+          
+          // Determine user status badge
+          const userStatusBadge = log.user_status === 'Known' 
+            ? '<span class="badge badge-known">KNOWN</span>'
+            : '<span class="badge badge-unknown">UNKNOWN</span>';
+          
+          tr.innerHTML = `
+            <td>${new Date(log.timestamp).toLocaleString()}</td>
+            <td>${log.user_name || 'Unknown'}</td>
+            <td><span class="badge badge-${log.status}">${log.status.toUpperCase()}</span></td>
+            <td>${userStatusBadge}</td>
+            <td>${log.confidence ? log.confidence : 'N/A'}</td>
+          `;
+          logBody.appendChild(tr);
+        });
+
+        document.getElementById('grantedCount').textContent = grantedCount;
+        document.getElementById('recentAttempts').textContent = logs.length;
+
+        // Show notification for latest log if granted/denied
+        if (logs.length > 0) {
+          const latest = logs[0];
+          showNotification(latest);
+        }
+      } catch (error) {
+        console.error('Error refreshing logs:', error);
+      }
+    }
+
+    function showNotification(log) {
+      const notification = document.createElement('div');
+      notification.className = `alert-notification ${log.status}`;
+      
+      let message = '';
+      if (log.status === 'granted') {
+        message = `✅ Access Granted: ${log.user_name} (${log.user_status}) - ${log.confidence}`;
+      } else if (log.user_status === 'Known') {
+        message = `⚠️ Access Denied: ${log.user_name} (Known but low confidence ${log.confidence})`;
+      } else {
+        message = `❌ Access Denied: Unknown Person (${log.confidence})`;
+      }
+      
+      notification.textContent = message;
+      document.body.appendChild(notification);
+      
+      setTimeout(() => {
+        notification.remove();
+      }, 4000);
+    }
+
+    async function toggleRecognition() {
+      try {
+        const response = await fetch('/api/toggle_recognition', { method: 'POST' });
+        const data = await response.json();
+        recognitionEnabled = data.status === 'enabled';
+        
+        const btn = document.getElementById('toggleBtn');
+        const status = document.getElementById('systemStatus');
+        
+        if (recognitionEnabled) {
+          btn.textContent = '🔴 Disable Recognition';
+          btn.classList.remove('btn-primary');
+          btn.classList.add('btn-secondary');
+          status.textContent = 'System Active';
+        } else {
+          btn.textContent = '🟢 Enable Recognition';
+          btn.classList.remove('btn-secondary');
+          btn.classList.add('btn-primary');
+          status.textContent = 'System Paused';
+        }
+      } catch (error) {
+        console.error('Error toggling recognition:', error);
+      }
+    }
+
+    // Start auto-refresh on page load
+    document.addEventListener('DOMContentLoaded', () => {
+      startAutoRefresh();
+    });
+
+    // Stop refresh when leaving page
+    window.addEventListener('beforeunload', () => {
+      stopAutoRefresh();
+    });
+  </script>
 </body>
 </html>

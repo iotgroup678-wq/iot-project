@@ -196,6 +196,10 @@ table th {
   background-color: #fef3c7;
   color: #92400e;
 }
+.badge-known {
+  background-color: #dbeafe;
+  color: #1e40af;
+}
 .video-container {
   text-align: center;
   background-color: #000;
